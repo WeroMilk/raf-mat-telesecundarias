@@ -13,11 +13,11 @@ interface Props {
 
 const OPTIONS: { value: number | null; label: string }[] = [
   { value: null, label: "Todas las zonas" },
-  ...ZONAS_DISPONIBLES.map((z) => ({ value: z, label: `Zona ${z}` })),
+  ...ZONAS_DISPONIBLES.map((z) => ({ value: z, label: z === 0 ? "Sin asignar" : `Zona ${z}` })),
 ];
 
 function triggerLabelFor(zona: number | null): string {
-  return zona == null ? "Zonas" : `Zona ${zona}`;
+  return zona == null ? "Zonas" : zona === 0 ? "Sin asignar" : `Zona ${zona}`;
 }
 
 function ChevronIcon({ open }: { open: boolean }) {
