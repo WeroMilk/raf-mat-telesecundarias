@@ -78,19 +78,43 @@ function getZonaPorCct(cct) {
   return num != null ? (ESCUELA_A_ZONA[num] ?? null) : null;
 }
 
+function roundPercentagesTo100(counts) {
+  const safe = counts.map((c) => (Number.isFinite(c) && c > 0 ? c : 0));
+  const total = safe.reduce((sum, n) => sum + n, 0);
+  if (total <= 0) return counts.map(() => 0);
+
+  const exact = safe.map((c) => (c / total) * 100);
+  const floors = exact.map((p) => Math.floor(p + 1e-9));
+  const remaining = 100 - floors.reduce((sum, n) => sum + n, 0);
+  const order = exact
+    .map((p, index) => ({
+      index,
+      frac: p - floors[index],
+      count: safe[index],
+    }))
+    .sort((a, b) => b.frac - a.frac || b.count - a.count || a.index - b.index);
+
+  const result = [...floors];
+  for (let i = 0; i < remaining; i++) {
+    result[order[i % order.length].index] += 1;
+  }
+  return result;
+}
+
 function resumenDesdeEscuelas(escuelas) {
   const total = escuelas.reduce((s, e) => s + e.totalEstudiantes, 0);
   const nivel1 = escuelas.reduce((s, e) => s + (e.requiereApoyo ?? 0), 0);
   const nivel2 = escuelas.reduce((s, e) => s + (e.enDesarrollo ?? 0), 0);
   const nivel3 = escuelas.reduce((s, e) => s + (e.esperado ?? 0), 0);
+  const [pctN1, pctN2, pctN3] = roundPercentagesTo100([nivel1, nivel2, nivel3]);
   return {
     total,
     nivel1,
     nivel2,
     nivel3,
-    pctN1: total ? Math.round((nivel1 / total) * 100) : 0,
-    pctN2: total ? Math.round((nivel2 / total) * 100) : 0,
-    pctN3: total ? Math.round((nivel3 / total) * 100) : 0,
+    pctN1,
+    pctN2,
+    pctN3,
   };
 }
 
@@ -102,9 +126,14 @@ function calcularDeltaPct(a, b) {
   };
 }
 
-function pctNivelEscuela(escuela, campo) {
+function pctsEscuela(escuela) {
   if (!escuela?.totalEstudiantes) return null;
-  return Math.round(((escuela[campo] ?? 0) / escuela.totalEstudiantes) * 100);
+  const [pctN1, pctN2, pctN3] = roundPercentagesTo100([
+    escuela.requiereApoyo ?? 0,
+    escuela.enDesarrollo ?? 0,
+    escuela.esperado ?? 0,
+  ]);
+  return { pctN1, pctN2, pctN3 };
 }
 
 function varLabelPct(d) {
@@ -497,8 +526,8 @@ function main() {
   const filas = ccts.map((cct) => {
     const e25 = map25.get(cct);
     const e26 = map26.get(cct);
-    const pct25 = pctNivelEscuela(e25, "esperado");
-    const pct26 = pctNivelEscuela(e26, "esperado");
+    const pct25 = pctsEscuela(e25)?.pctN3 ?? null;
+    const pct26 = pctsEscuela(e26)?.pctN3 ?? null;
     const dEspVal = pct25 != null && pct26 != null ? pct26 - pct25 : null;
     return {
       cct,
